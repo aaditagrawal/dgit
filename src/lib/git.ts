@@ -6,6 +6,7 @@ export type CloneProgress = {
 
 export type CloneOptions = {
   url: string
+  ref?: string
   shallow: boolean
   subpath?: string | null
   onProgress?: (progress: CloneProgress) => void
@@ -13,6 +14,19 @@ export type CloneOptions = {
 
 const CORS_PROXY = "https://dgit-cors-proxy.spanner.workers.dev"
 const CLONE_DIR = "/repo"
+
+export function planCheckout(options: CloneOptions) {
+  return {
+    git: {
+      url: options.url,
+      ref: undefined,
+      singleBranch: true,
+      depth: options.shallow ? 1 : undefined,
+    },
+    root: options.subpath ? CLONE_DIR + "/" + options.subpath : CLONE_DIR,
+    includeHistory: false,
+  }
+}
 
 async function ensureBuffer(): Promise<void> {
   if (globalThis.Buffer !== undefined) return
@@ -41,6 +55,7 @@ export async function cloneAndCollect(
   const fsName = "dgit-" + Date.now()
   const fs = new LightningFS(fsName)
   const pfs = fs.promises
+  const plan = planCheckout(options)
 
   try {
     await pfs.mkdir(CLONE_DIR)
@@ -49,10 +64,8 @@ export async function cloneAndCollect(
       fs,
       http,
       dir: CLONE_DIR,
-      url: options.url,
       corsProxy: CORS_PROXY,
-      singleBranch: true,
-      depth: options.shallow ? 1 : undefined,
+      ...plan.git,
       onProgress(event) {
         options.onProgress?.({
           phase: event.phase,
@@ -63,17 +76,14 @@ export async function cloneAndCollect(
     })
 
     const files = new Map<string, Uint8Array>()
-    const walkRoot = options.subpath
-      ? CLONE_DIR + "/" + options.subpath
-      : CLONE_DIR
 
     try {
-      await pfs.stat(walkRoot)
+      await pfs.stat(plan.root)
     } catch {
       throw new Error(`Path "${options.subpath}" not found in the repository`)
     }
 
-    await walkFs(pfs, walkRoot, walkRoot, files)
+    await walkFs(pfs, plan.root, plan.root, files, plan.includeHistory)
     return files
   } finally {
     fs.init(fsName, { wipe: true })
@@ -90,12 +100,13 @@ async function walkFs(
   pfs: PromisifiedFS,
   baseDir: string,
   currentDir: string,
-  files: Map<string, Uint8Array>
+  files: Map<string, Uint8Array>,
+  includeHistory = false
 ): Promise<void> {
   const entries = await pfs.readdir(currentDir)
 
   for (const entry of entries) {
-    if (entry === ".git") continue
+    if (entry === ".git" && !includeHistory) continue
 
     const fullPath = currentDir + "/" + entry
     const stat = await pfs.stat(fullPath)

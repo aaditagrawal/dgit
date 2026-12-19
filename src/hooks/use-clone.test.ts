@@ -16,6 +16,30 @@ afterEach(() => {
 const options = { shallow: true, format: "zip" as const }
 
 describe("clone lifecycle", () => {
+  it.each(["full", "subfolder"] as const)(
+    "keeps the linked ref for a %s download",
+    async (choice) => {
+      vi.mocked(dependencies.cloneAndCollect).mockResolvedValueOnce(new Map())
+      const { result } = renderHook(() => useClone(dependencies))
+      act(() =>
+        result.current.startDownload(
+          "https://github.com/user/repo/tree/release/docs",
+          options
+        )
+      )
+      expect(dependencies.cloneAndCollect).not.toHaveBeenCalled()
+      await act(async () => result.current.subpathPrompt?.resolve(choice))
+      expect(dependencies.cloneAndCollect).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: "https://github.com/user/repo.git",
+          ref: "release",
+          subpath: choice === "full" ? null : "docs",
+        })
+      )
+      expect(result.current.status.state).toBe("done")
+    }
+  )
+
   it("shows invalid URL errors without starting a clone", () => {
     const { result } = renderHook(() => useClone(dependencies))
     act(() => result.current.startDownload("https://github.com", options))

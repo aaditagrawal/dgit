@@ -2,6 +2,7 @@ export type ParsedRepo = {
   url: string
   repoName: string
   subpath: string | null
+  ref?: string
 }
 
 // Patterns for tree/blob paths across git hosts
@@ -36,6 +37,19 @@ export function parseRepoUrl(input: string): ParsedRepo {
     throw new Error("Invalid URL: missing hostname")
   }
 
+  return parseRepoLocation({
+    href: url,
+    hostname: parsed.hostname,
+    protocol: parsed.protocol,
+    origin: parsed.origin,
+    pathname: parsed.pathname,
+  })
+}
+
+export function parseRepoLocation(
+  parsed: Pick<URL, "href" | "hostname" | "protocol" | "origin" | "pathname">
+): ParsedRepo {
+  let url = parsed.href
   // Try to extract subpath from tree/blob URLs
   let subpath: string | null = null
   let repoPath: string | null = null
