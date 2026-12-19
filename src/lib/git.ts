@@ -16,15 +16,17 @@ const CORS_PROXY = "https://dgit-cors-proxy.spanner.workers.dev"
 const CLONE_DIR = "/repo"
 
 export function planCheckout(options: CloneOptions) {
+  // A path-only archive must not include the rest of the project via .git.
+  const includeHistory = !options.shallow && !options.subpath
   return {
     git: {
       url: options.url,
-      ref: undefined,
-      singleBranch: true,
-      depth: options.shallow ? 1 : undefined,
+      ref: options.ref,
+      singleBranch: !includeHistory,
+      depth: includeHistory ? undefined : 1,
     },
     root: options.subpath ? CLONE_DIR + "/" + options.subpath : CLONE_DIR,
-    includeHistory: false,
+    includeHistory,
   }
 }
 
@@ -52,7 +54,7 @@ export async function cloneAndCollect(
     import("@isomorphic-git/lightning-fs"),
   ])
 
-  const fsName = "dgit-" + Date.now()
+  const fsName = "dgit-" + crypto.randomUUID()
   const fs = new LightningFS(fsName)
   const pfs = fs.promises
   const plan = planCheckout(options)
@@ -77,13 +79,19 @@ export async function cloneAndCollect(
 
     const files = new Map<string, Uint8Array>()
 
+    let stat
     try {
-      await pfs.stat(plan.root)
+      stat = await pfs.stat(plan.root)
     } catch {
       throw new Error(`Path "${options.subpath}" not found in the repository`)
     }
 
-    await walkFs(pfs, plan.root, plan.root, files, plan.includeHistory)
+    if (stat.isDirectory()) {
+      await walkFs(pfs, plan.root, plan.root, files, plan.includeHistory)
+    } else {
+      const name = plan.root.slice(plan.root.lastIndexOf("/") + 1)
+      files.set(name, await pfs.readFile(plan.root))
+    }
     return files
   } finally {
     fs.init(fsName, { wipe: true })

@@ -201,11 +201,11 @@ function App() {
         <Starfield hyperspace={isActive} />
       </div>
 
-      {/* Subfolder prompt */}
+      {/* File or folder selection */}
       <AlertDialog open={subpathPrompt !== null}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Subfolder detected</AlertDialogTitle>
+            <AlertDialogTitle>What do you want to download?</AlertDialogTitle>
             <AlertDialogDescription className={classNames.dialogOverflow}>
               Your URL points to{" "}
               <span className={classNames.subpath}>
@@ -215,7 +215,7 @@ function App() {
               <span className={classNames.repoName}>
                 {subpathPrompt?.repoName}
               </span>
-              . Download just this folder, or the entire repository?
+              .{!shallow && " Only the full repository includes Git history."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -225,7 +225,7 @@ function App() {
             <AlertDialogAction
               onClick={() => subpathPrompt?.resolve("subfolder")}
             >
-              Just subfolder
+              Just this path
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

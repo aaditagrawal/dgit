@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest"
 import { parseRepoUrl } from "./parse-url"
 
 describe("parseRepoUrl", () => {
+  it.each([".git/HEAD", "docs%2F..%2F.git/config", "%2F"])(
+    "rejects a selection outside the working tree: %s",
+    (path) => {
+      expect(() =>
+        parseRepoUrl(`https://git.example/org/project/tree/main/${path}`)
+      ).toThrow("working tree")
+    }
+  )
+
   it.each(["", "/", ".git/", "?tab=readme#top", ".git#readme"])(
     "normalizes a repository link ending in '%s'",
     (ending) => {

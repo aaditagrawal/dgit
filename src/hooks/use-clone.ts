@@ -102,6 +102,7 @@ export function useClone(
 
         const files = await cloneAndCollect({
           url: parsed.url,
+          ref: parsed.ref,
           shallow: options.shallow,
           subpath,
           onProgress(progress) {

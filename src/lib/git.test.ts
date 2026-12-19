@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import "fake-indexeddb/auto"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { createTarGz } from "./archive"
 import { cloneAndCollect } from "./git"
 
 const url = "https://git.example/org/project.git"
@@ -12,6 +13,7 @@ const git = (...args: string[]) => execFileSync("git", args, { cwd: repo })
 
 beforeAll(() => {
   git("init", "-q", "-b", "main")
+  git("config", "commit.gpgsign", "false")
   git("config", "user.name", "Test")
   git("config", "user.email", "test@example.com")
   mkdirSync(join(repo, "docs"))
@@ -64,7 +66,7 @@ afterAll(() => {
 
 describe("cloneAndCollect", () => {
   it("isolates concurrent clones even in the same millisecond", async () => {
-    const existing = (await indexedDB.databases()).map((db) => db.name)
+    const existing = new Set((await indexedDB.databases()).map((db) => db.name))
     const clock = vi.spyOn(Date, "now").mockReturnValue(1700000000000)
     try {
       const results = await Promise.allSettled([
@@ -73,7 +75,7 @@ describe("cloneAndCollect", () => {
       ])
       const stores = (await indexedDB.databases()).filter(
         (db) =>
-          !existing.includes(db.name) &&
+          !existing.has(db.name) &&
           db.name?.startsWith("dgit-") &&
           !db.name.endsWith("_lock")
       )
@@ -116,10 +118,10 @@ describe("cloneAndCollect", () => {
     expect(files.has(".git/HEAD")).toBe(true)
     const extracted = mkdtempSync(join(tmpdir(), "dgit-check-"))
     try {
-      for (const [name, data] of files) {
-        mkdirSync(dirname(join(extracted, name)), { recursive: true })
-        writeFileSync(join(extracted, name), data)
-      }
+      execFileSync("tar", ["-xzf", "-"], {
+        cwd: extracted,
+        input: createTarGz(files),
+      })
       const history = execFileSync("git", ["log", "--format=%s"], {
         cwd: extracted,
       })
@@ -131,6 +133,6 @@ describe("cloneAndCollect", () => {
       rmSync(extracted, { recursive: true, force: true })
     }
     const snapshot = await cloneAndCollect({ url, shallow: true })
-    expect([...snapshot.keys()].sort()).toEqual(["README", "docs/guide"])
+    expect(new Set(snapshot.keys())).toEqual(new Set(["README", "docs/guide"]))
   })
 })

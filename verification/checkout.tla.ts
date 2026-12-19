@@ -48,10 +48,15 @@ export function clone(success: boolean) {
 export function stat() {
   if (phase !== "stat") return
   root = plan().root
-  phase = root === "/repo/missing" ? "failed" : "readdir"
+  if (root === "/repo/missing") phase = "failed"
+  else phase = root === "/repo/docs/guide" ? "readFile" : "readdir"
 }
 
 export function collect() {
+  if (phase === "readFile") {
+    phase = "done"
+    return
+  }
   if (phase !== "readdir") return
   // LightningFS readdir rejects files. Only the root contains Git metadata.
   phase = root === "/repo/docs/guide" ? "ENOTDIR" : "done"
