@@ -6,7 +6,7 @@ Download public git repositories as ZIP or TAR.GZ archives, entirely from the br
 
 I saw many of my friends downloading Git repositories using the browser especially on lab computers in a college and I'm not sure I trust many of these websites, and to top it all off they're extremely slow and ad ridden. For many scenarios that people would use these sites for, you don't need the full git history anyway, just a shallow clone. (Otherwise you'd probably just use the git cli if you could interact with git history.)
 
-And it supports subfolders!
+And it supports individual files and subfolders!
 
 (there's also a cool animation so yay!)
 
@@ -19,7 +19,9 @@ No server processing. No backend. Everything runs in your browser.
 ## Options
 
 - **Format**: ZIP (default) or TAR.GZ
-- **Full history**: Off by default (shallow clone, depth 1). Toggle on to include the entire git history.
+- **Full history**: Off by default (shallow clone, depth 1). Toggle on to include `.git` and all fetched branches with a full repository download. Individual files and folders are always snapshots.
+
+Tree, blob and Bitbucket `src` links use the linked revision for either download choice. Encode slashes in branch names as `%2F` to distinguish them from the path.
 
 ## Development
 
